@@ -6,6 +6,8 @@ on:
     tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
+  schedule:
+    - cron: '0 6 * * 1'
   workflow_dispatch:
 
 concurrency:
@@ -39,6 +41,15 @@ jobs:
 
       - name: Run Unit Tests & Android Lint
         run: gradle testDebugUnitTest lintDebug --stacktrace
+
+      - name: Vulnerability Scan (OSV-Scanner)
+        run: |
+          OSV_VERSION="v2.7.1"
+          curl -fsSL "https://github.com/google/osv-scanner/releases/download/${OSV_VERSION}/osv-scanner_linux_amd64" -o /tmp/osv-scanner
+          curl -fsSL "https://github.com/google/osv-scanner/releases/download/${OSV_VERSION}/osv-scanner_SHA256SUMS" -o /tmp/osv-scanner_SHA256SUMS
+          (cd /tmp && grep "osv-scanner_linux_amd64" osv-scanner_SHA256SUMS | sed 's/osv-scanner_linux_amd64/osv-scanner/' | sha256sum -c -)
+          chmod +x /tmp/osv-scanner
+          /tmp/osv-scanner scan source --lockfile=app/gradle.lockfile
 
       - name: Configure Release Signing
         if: env.IS_RELEASE == 'true' && env.KEYSTORE_BASE64 != ''
